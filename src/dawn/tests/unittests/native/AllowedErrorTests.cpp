@@ -28,6 +28,7 @@
 #include <gtest/gtest.h>
 #include <webgpu/webgpu_cpp.h>
 
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -81,8 +82,9 @@ class AllowedErrorTests : public DawnMockTest {};
 //
 
 TEST_F(AllowedErrorTests, QueueSubmit) {
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
     EXPECT_CALL(*(mDeviceMock->GetQueueMock()), SubmitImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+        .WillOnce(Return(ByMove(std::move(err))));
 
     // Expect the device lost because of the error.
     EXPECT_CALL(mDeviceLostCallback, Call(CHandleIs(device.Get()), wgpu::DeviceLostReason::Unknown,
@@ -99,8 +101,9 @@ TEST_F(AllowedErrorTests, QueueWriteBuffer) {
     Ref<BufferMock> bufferMock = AcquireRef(new NiceMock<BufferMock>(mDeviceMock, &desc));
     wgpu::Buffer buffer = wgpu::Buffer::Acquire(ToAPI(ReturnToAPI(std::move(bufferMock))));
 
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
     EXPECT_CALL(*(mDeviceMock->GetQueueMock()), WriteBufferImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+        .WillOnce(Return(ByMove(std::move(err))));
 
     // Expect the device lost because of the error.
     EXPECT_CALL(mDeviceLostCallback, Call(CHandleIs(device.Get()), wgpu::DeviceLostReason::Unknown,
@@ -120,8 +123,9 @@ TEST_F(AllowedErrorTests, QueueWriteTexture) {
     Ref<TextureMock> textureMock = AcquireRef(new NiceMock<TextureMock>(mDeviceMock, &desc));
     wgpu::Texture texture = wgpu::Texture::Acquire(ToAPI(ReturnToAPI(std::move(textureMock))));
 
-    EXPECT_CALL(*(mDeviceMock->GetQueueMock()), WriteTextureImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*mDeviceMock, CopyFromStagingToTextureImpl)
+        .WillOnce(Return(ByMove(std::move(err))));
 
     // Expect the device lost because of the error.
     EXPECT_CALL(mDeviceLostCallback, Call(CHandleIs(device.Get()), wgpu::DeviceLostReason::Unknown,
@@ -153,8 +157,8 @@ TEST_F(AllowedErrorTests, QueueCopyTextureForBrowserOomBuffer) {
     wgpu::CopyTextureForBrowserOptions options = {};
 
     // Copying texture for browser internally allocates a buffer which we will cause to fail here.
-    EXPECT_CALL(*mDeviceMock, CreateBufferImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*mDeviceMock, CreateBufferImpl).WillOnce(Return(ByMove(std::move(err))));
 
     // Expect the device lost because of the error.
     EXPECT_CALL(mDeviceLostCallback, Call(CHandleIs(device.Get()), wgpu::DeviceLostReason::Unknown,
@@ -195,14 +199,76 @@ TEST_F(AllowedErrorTests, QueueCopyExternalTextureForBrowserOomBuffer) {
     wgpu::CopyTextureForBrowserOptions options = {};
 
     // Copying texture for browser internally allocates a buffer which we will cause to fail here.
-    EXPECT_CALL(*mDeviceMock, CreateBufferImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*mDeviceMock, CreateBufferImpl).WillOnce(Return(ByMove(std::move(err))));
 
     // Expect the device lost because of the error.
     EXPECT_CALL(mDeviceLostCallback, Call(CHandleIs(device.Get()), wgpu::DeviceLostReason::Unknown,
                                           SizedStringMatches(HasSubstr(kOomErrorMessage))))
         .Times(1);
     device.GetQueue().CopyExternalTextureForBrowser(&src, &dst, &size, &options);
+}
+
+// OOM error during command encoding should immediately cause a device loss rather than being
+// deferred until Finish(), even if the encoder is never finished.
+TEST_F(AllowedErrorTests, CommandEncoderOomBuffer) {
+    Ref<ShaderModuleMock> csModule = ShaderModuleMock::Create(mDeviceMock, kComputeShader.data());
+
+    ComputePipelineDescriptor pipelineDesc = {};
+    pipelineDesc.compute.module = csModule.Get();
+    wgpu::ComputePipeline pipeline = device.CreateComputePipeline(ToCppAPI(&pipelineDesc));
+
+    wgpu::BufferDescriptor bufferDesc = {};
+    bufferDesc.size = 16;
+    bufferDesc.usage = wgpu::BufferUsage::Indirect;
+    wgpu::Buffer indirectBuffer = device.CreateBuffer(&bufferDesc);
+
+    wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
+    wgpu::ComputePassEncoder pass = encoder.BeginComputePass();
+    pass.SetPipeline(pipeline);
+
+    // Indirect dispatch validation internally allocates a buffer which we will cause to fail here.
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*mDeviceMock, CreateBufferImpl).WillOnce(Return(ByMove(std::move(err))));
+
+    // Expect the device lost immediately during encoding, without calling Finish().
+    EXPECT_CALL(mDeviceLostCallback, Call(CHandleIs(device.Get()), wgpu::DeviceLostReason::Unknown,
+                                          SizedStringMatches(HasSubstr(kOomErrorMessage))))
+        .Times(1);
+    pass.DispatchWorkgroupsIndirect(indirectBuffer, 0);
+}
+
+// Finishing an encoder after an OOM error during encoding already caused an immediate device loss
+// should not trigger additional device loss or uncaptured error callbacks.
+TEST_F(AllowedErrorTests, CommandEncoderOomBufferThenFinish) {
+    Ref<ShaderModuleMock> csModule = ShaderModuleMock::Create(mDeviceMock, kComputeShader.data());
+
+    ComputePipelineDescriptor pipelineDesc = {};
+    pipelineDesc.compute.module = csModule.Get();
+    wgpu::ComputePipeline pipeline = device.CreateComputePipeline(ToCppAPI(&pipelineDesc));
+
+    wgpu::BufferDescriptor bufferDesc = {};
+    bufferDesc.size = 16;
+    bufferDesc.usage = wgpu::BufferUsage::Indirect;
+    wgpu::Buffer indirectBuffer = device.CreateBuffer(&bufferDesc);
+
+    wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
+    wgpu::ComputePassEncoder pass = encoder.BeginComputePass();
+    pass.SetPipeline(pipeline);
+
+    // Indirect dispatch validation internally allocates a buffer which we will cause to fail here.
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*mDeviceMock, CreateBufferImpl).WillOnce(Return(ByMove(std::move(err))));
+
+    // Expect the device lost immediately during encoding, before End() or Finish() is called.
+    EXPECT_CALL(mDeviceLostCallback, Call(CHandleIs(device.Get()), wgpu::DeviceLostReason::Unknown,
+                                          SizedStringMatches(HasSubstr(kOomErrorMessage))))
+        .Times(1);
+    pass.DispatchWorkgroupsIndirect(indirectBuffer, 0);
+    testing::Mock::VerifyAndClearExpectations(&mDeviceLostCallback);
+
+    pass.End();
+    encoder.Finish();
 }
 
 // OOM error from synchronously initializing a compute pipeline should result in a device loss.
@@ -213,8 +279,9 @@ TEST_F(AllowedErrorTests, CreateComputePipeline) {
     desc.compute.module = csModule.Get();
 
     Ref<ComputePipelineMock> computePipelineMock = ComputePipelineMock::Create(mDeviceMock, &desc);
+    std::unique_ptr<UnknownError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
     EXPECT_CALL(*computePipelineMock.Get(), InitializeImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+        .WillOnce(Return(ByMove(std::move(err))));
     EXPECT_CALL(*mDeviceMock, CreateUninitializedComputePipelineImpl)
         .WillOnce(Return(ByMove(std::move(computePipelineMock))));
 
@@ -239,8 +306,8 @@ TEST_F(AllowedErrorTests, CreateRenderPipeline) {
     desc.depthStencil = &ds;
 
     Ref<RenderPipelineMock> renderPipelineMock = RenderPipelineMock::Create(mDeviceMock, &desc);
-    EXPECT_CALL(*renderPipelineMock.Get(), InitializeImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+    std::unique_ptr<UnknownError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*renderPipelineMock.Get(), InitializeImpl).WillOnce(Return(ByMove(std::move(err))));
     EXPECT_CALL(*mDeviceMock, CreateUninitializedRenderPipelineImpl)
         .WillOnce(Return(ByMove(std::move(renderPipelineMock))));
 
@@ -260,9 +327,10 @@ TEST_F(AllowedErrorTests, CreateComputePipelineUnrecoverableError) {
     desc.compute.module = csModule.Get();
 
     Ref<ComputePipelineMock> computePipelineMock = ComputePipelineMock::Create(mDeviceMock, &desc);
+    std::unique_ptr<UnknownError> err =
+        DAWN_PIPELINE_UNCATEGORIZED_ERROR(kPipelineUncategorizedErrorMessage);
     EXPECT_CALL(*computePipelineMock.Get(), InitializeImpl)
-        .WillOnce(
-            Return(ByMove(DAWN_PIPELINE_UNCATEGORIZED_ERROR(kPipelineUncategorizedErrorMessage))));
+        .WillOnce(Return(ByMove(std::move(err))));
     EXPECT_CALL(*mDeviceMock, CreateUninitializedComputePipelineImpl)
         .WillOnce(Return(ByMove(std::move(computePipelineMock))));
 
@@ -289,9 +357,9 @@ TEST_F(AllowedErrorTests, CreateRenderPipelineUnrecoverableError) {
     desc.depthStencil = &ds;
 
     Ref<RenderPipelineMock> renderPipelineMock = RenderPipelineMock::Create(mDeviceMock, &desc);
-    EXPECT_CALL(*renderPipelineMock.Get(), InitializeImpl)
-        .WillOnce(
-            Return(ByMove(DAWN_PIPELINE_UNCATEGORIZED_ERROR(kPipelineUncategorizedErrorMessage))));
+    std::unique_ptr<UnknownError> err =
+        DAWN_PIPELINE_UNCATEGORIZED_ERROR(kPipelineUncategorizedErrorMessage);
+    EXPECT_CALL(*renderPipelineMock.Get(), InitializeImpl).WillOnce(Return(ByMove(std::move(err))));
     EXPECT_CALL(*mDeviceMock, CreateUninitializedRenderPipelineImpl)
         .WillOnce(Return(ByMove(std::move(renderPipelineMock))));
 
@@ -315,8 +383,9 @@ TEST_F(AllowedErrorTests, CreateComputePipelineAsync) {
     desc.compute.module = csModule.Get();
 
     Ref<ComputePipelineMock> computePipelineMock = ComputePipelineMock::Create(mDeviceMock, &desc);
+    std::unique_ptr<UnknownError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
     EXPECT_CALL(*computePipelineMock.Get(), InitializeImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+        .WillOnce(Return(ByMove(std::move(err))));
     EXPECT_CALL(*mDeviceMock, CreateUninitializedComputePipelineImpl)
         .WillOnce(Return(ByMove(std::move(computePipelineMock))));
 
@@ -344,8 +413,8 @@ TEST_F(AllowedErrorTests, CreateRenderPipelineAsync) {
     desc.depthStencil = &ds;
 
     Ref<RenderPipelineMock> renderPipelineMock = RenderPipelineMock::Create(mDeviceMock, &desc);
-    EXPECT_CALL(*renderPipelineMock.Get(), InitializeImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+    std::unique_ptr<UnknownError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*renderPipelineMock.Get(), InitializeImpl).WillOnce(Return(ByMove(std::move(err))));
     EXPECT_CALL(*mDeviceMock, CreateUninitializedRenderPipelineImpl)
         .WillOnce(Return(ByMove(std::move(renderPipelineMock))));
 
@@ -368,8 +437,9 @@ TEST_F(AllowedErrorTests, CreateComputePipelineAsyncUnrecoverableError) {
     desc.compute.module = csModule.Get();
 
     Ref<ComputePipelineMock> computePipelineMock = ComputePipelineMock::Create(mDeviceMock, &desc);
+    std::unique_ptr<UnknownError> err = DAWN_UNRECOVERABLE_ERROR(kUnrecoverableErrorMessage);
     EXPECT_CALL(*computePipelineMock.Get(), InitializeImpl)
-        .WillOnce(Return(ByMove(DAWN_UNRECOVERABLE_ERROR(kUnrecoverableErrorMessage))));
+        .WillOnce(Return(ByMove(std::move(err))));
     EXPECT_CALL(*mDeviceMock, CreateUninitializedComputePipelineImpl)
         .WillOnce(Return(ByMove(std::move(computePipelineMock))));
 
@@ -398,8 +468,8 @@ TEST_F(AllowedErrorTests, CreateRenderPipelineAsyncUnrecoverableError) {
     desc.depthStencil = &ds;
 
     Ref<RenderPipelineMock> renderPipelineMock = RenderPipelineMock::Create(mDeviceMock, &desc);
-    EXPECT_CALL(*renderPipelineMock.Get(), InitializeImpl)
-        .WillOnce(Return(ByMove(DAWN_UNRECOVERABLE_ERROR(kUnrecoverableErrorMessage))));
+    std::unique_ptr<UnknownError> err = DAWN_UNRECOVERABLE_ERROR(kUnrecoverableErrorMessage);
+    EXPECT_CALL(*renderPipelineMock.Get(), InitializeImpl).WillOnce(Return(ByMove(std::move(err))));
     EXPECT_CALL(*mDeviceMock, CreateUninitializedRenderPipelineImpl)
         .WillOnce(Return(ByMove(std::move(renderPipelineMock))));
 
@@ -419,8 +489,8 @@ TEST_F(AllowedErrorTests, CreateRenderPipelineAsyncUnrecoverableError) {
 
 // OOM error from buffer creation is allowed and surfaced directly.
 TEST_F(AllowedErrorTests, CreateBuffer) {
-    EXPECT_CALL(*mDeviceMock, CreateBufferImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*mDeviceMock, CreateBufferImpl).WillOnce(Return(ByMove(std::move(err))));
 
     // Expect the OOM error.
     EXPECT_CALL(mDeviceErrorCallback, Call(CHandleIs(device.Get()), wgpu::ErrorType::OutOfMemory,
@@ -435,8 +505,8 @@ TEST_F(AllowedErrorTests, CreateBuffer) {
 
 // OOM error from texture creation is allowed and surfaced directly.
 TEST_F(AllowedErrorTests, CreateTexture) {
-    EXPECT_CALL(*mDeviceMock, CreateTextureImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*mDeviceMock, CreateTextureImpl).WillOnce(Return(ByMove(std::move(err))));
 
     // Expect the OOM error.
     EXPECT_CALL(mDeviceErrorCallback, Call(CHandleIs(device.Get()), wgpu::ErrorType::OutOfMemory,
@@ -452,8 +522,8 @@ TEST_F(AllowedErrorTests, CreateTexture) {
 
 // OOM error from query set creation is allowed and surfaced directly.
 TEST_F(AllowedErrorTests, CreateQuerySet) {
-    EXPECT_CALL(*mDeviceMock, CreateQuerySetImpl)
-        .WillOnce(Return(ByMove(DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage))));
+    std::unique_ptr<UnrecoverableError> err = DAWN_OUT_OF_MEMORY_ERROR(kOomErrorMessage);
+    EXPECT_CALL(*mDeviceMock, CreateQuerySetImpl).WillOnce(Return(ByMove(std::move(err))));
 
     // Expect the OOM error.
     EXPECT_CALL(mDeviceErrorCallback, Call(CHandleIs(device.Get()), wgpu::ErrorType::OutOfMemory,

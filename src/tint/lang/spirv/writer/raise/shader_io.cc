@@ -80,6 +80,9 @@ struct StateImpl : core::ir::transform::ShaderIOBackendState {
     // IO index for sample_index
     std::optional<uint32_t> sample_index_idx = std::nullopt;
 
+    // True if this entry point should be wrapped in a sample_index guard.
+    bool guard_sample_rate_shader = false;
+
     std::optional<uint32_t> global_invocation_index_index;
     std::optional<uint32_t> global_invocation_id_index;
     std::optional<uint32_t> workgroup_index_index;
@@ -100,7 +103,16 @@ struct StateImpl : core::ir::transform::ShaderIOBackendState {
     /// Add a new interpolant that will be used to emulate the position builtin as if it always is
     /// pixel centered.
     /// @param addrspace the address to use for the global variables
-    uint32_t AddCenterPosInterpolant(core::AddressSpace addrspace) {
+    Result<uint32_t> AddCenterPosInterpolant(
+        core::AddressSpace addrspace,
+        VectorRef<core::type::Manager::StructMemberDesc> entries) {
+        for (auto io : entries) {
+            if (io.attributes.location == config.polyfill_pixel_center.value()) {
+                return Failure{
+                    "location for center_pos interpolant clashes with user-declared location"};
+            }
+        }
+
         // For our 'position' -> 'FragCoord' polyfill we must use 'perspective' because
         // 'interpolateAtOffset' may not be supported for 'linear'.
         auto io_attrib = core::IOAttributes{
@@ -120,21 +132,25 @@ struct StateImpl : core::ir::transform::ShaderIOBackendState {
     /// @param addrspace the address to use for the global variables
     /// @param access the access mode to use for the global variables
     /// @param name_suffix the suffix to add to struct and variable names
-    void MakeVars(Vector<core::ir::Var*, 4>& vars,
-                  Vector<core::type::Manager::StructMemberDesc, 4>& entries,
-                  core::AddressSpace addrspace,
-                  core::Access access,
-                  const char* name_suffix) {
+    Result<SuccessType> MakeVars(Vector<core::ir::Var*, 4>& vars,
+                                 Vector<core::type::Manager::StructMemberDesc, 4>& entries,
+                                 core::AddressSpace addrspace,
+                                 core::Access access,
+                                 const char* name_suffix) {
         if (func->IsVertex() && addrspace == core::AddressSpace::kOut &&
             config.polyfill_pixel_center.has_value()) {
-            center_pos_vert_idx = AddCenterPosInterpolant(addrspace);
-
+            auto result = AddCenterPosInterpolant(addrspace, entries);
+            TINT_CHECK_RESULT(result);
+            center_pos_vert_idx = result.Get();
         } else if (func->IsFragment() && addrspace == core::AddressSpace::kIn &&
                    config.polyfill_pixel_center.has_value()) {
-            center_pos_frag_idx = AddCenterPosInterpolant(addrspace);
+            auto result = AddCenterPosInterpolant(addrspace, entries);
+            TINT_CHECK_RESULT(result);
+            center_pos_frag_idx = result.Get();
         }
 
-        for (auto io : entries) {
+        for (size_t i = 0; i < entries.Length(); ++i) {
+            auto io = entries[i];
             StringStream name;
             name << ir.NameOf(func).Name();
 
@@ -232,11 +248,23 @@ struct StateImpl : core::ir::transform::ShaderIOBackendState {
             input_indices.Push(static_cast<uint32_t>(vars.Length()));
             vars.Push(var);
         }
+
+        return Success;
     }
 
     /// @copydoc ShaderIO::BackendState::FinalizeInputs
     Result<Vector<core::ir::FunctionParam*, 4>> FinalizeInputs() override {
-        if (config.multisampled_framebuffer_fetch) {
+        const bool uses_sample_rate_shading =
+            func->IsFragment() &&
+            (config.multisampled_framebuffer_fetch ||
+             HasBuiltinInput(core::BuiltinValue::kSampleIndex) || inputs.Any([](const auto& io) {
+                 return io.attributes.interpolation && io.attributes.interpolation->sampling ==
+                                                           core::InterpolationSampling::kSample;
+             }));
+        guard_sample_rate_shader =
+            config.guard_sample_rate_fragment_shaders && uses_sample_rate_shading;
+
+        if (config.multisampled_framebuffer_fetch || guard_sample_rate_shader) {
             sample_index_idx =
                 RequireBuiltinInput(core::BuiltinValue::kSampleIndex, ty.u32(), "sample_idx");
         }
@@ -261,13 +289,15 @@ struct StateImpl : core::ir::transform::ShaderIOBackendState {
                                 "global_invocation_id");
         }
 
-        MakeVars(input_vars, inputs, core::AddressSpace::kIn, core::Access::kRead, "_Input");
+        TINT_CHECK_RESULT(
+            MakeVars(input_vars, inputs, core::AddressSpace::kIn, core::Access::kRead, "_Input"));
         return Vector<core::ir::FunctionParam*, 4>{};
     }
 
     /// @copydoc ShaderIO::BackendState::FinalizeOutputs
     Result<const core::type::Type*> FinalizeOutputs() override {
-        MakeVars(output_vars, outputs, core::AddressSpace::kOut, core::Access::kWrite, "_Output");
+        TINT_CHECK_RESULT(MakeVars(output_vars, outputs, core::AddressSpace::kOut,
+                                   core::Access::kWrite, "_Output"));
         return ty.void_();
     }
 
@@ -455,6 +485,30 @@ struct StateImpl : core::ir::transform::ShaderIOBackendState {
         auto* max =
             config.immediate_data_layout.GetValue(builder, core::InternalImmediate::kFragDepthMax);
         return builder.Clamp(frag_depth, min, max);
+    }
+
+    /// @copydoc ShaderIO::BackendState::FinalizeWrapper
+    void FinalizeWrapper(core::ir::Function* wrapper_ep) override {
+        if (!guard_sample_rate_shader) {
+            return;
+        }
+
+        TINT_IR_ASSERT(ir, sample_index_idx);
+        auto* sample_index_var = input_vars[input_indices[sample_index_idx.value()]];
+
+        auto* old_body = wrapper_ep->Block();
+        auto* new_body = b.Block();
+        wrapper_ep->SetBlock(new_body);
+
+        // Wrap the body of the wrapper function in an `if (sample_index != 0xF0F0F0F0u)` guard.
+        // At runtime this condition is always true.
+        // See crbug.com/589728740.
+        b.Append(new_body, [&] {
+            auto* cond = b.NotEqual(b.Load(sample_index_var), 0xF0F0F0F0_u);
+            auto* ifelse = b.If(cond);
+            ifelse->SetTrue(old_body);
+            b.Return(wrapper_ep);
+        });
     }
 
     /// @copydoc ShaderIO::BackendState::NeedsVertexPointSize

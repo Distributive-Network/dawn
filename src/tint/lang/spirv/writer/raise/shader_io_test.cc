@@ -116,10 +116,10 @@ TEST_F(SpirvWriter_ShaderIOTest, Parameters_NonStruct) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_front_facing_Input:ptr<__in, bool, read> = var undef @builtin(front_facing)
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @invariant @builtin(position)
-  %foo_loc0_Input:ptr<__in, f32, read> = var undef @location(0)
-  %foo_loc1_Input:ptr<__in, f32, read> = var undef @location(1) @interpolate(linear, sample)
+  %foo_front_facing_Input:ptr<__in, bool, read> = var @builtin(front_facing)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @invariant @builtin(position)
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0)
+  %foo_loc1_Input:ptr<__in, f32, read> = var @location(1) @interpolate(linear, sample)
 }
 
 %foo_inner = func(%front_facing:bool, %position:vec4<f32>, %color1:f32, %color2:f32):void {
@@ -245,10 +245,10 @@ Inputs = struct @align(16) {
 }
 
 $B1: {  # root
-  %foo_front_facing_Input:ptr<__in, bool, read> = var undef @builtin(front_facing)
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @invariant @builtin(position)
-  %foo_loc0_Input:ptr<__in, f32, read> = var undef @location(0)
-  %foo_loc1_Input:ptr<__in, f32, read> = var undef @location(1) @interpolate(linear, sample)
+  %foo_front_facing_Input:ptr<__in, bool, read> = var @builtin(front_facing)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @invariant @builtin(position)
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0)
+  %foo_loc1_Input:ptr<__in, f32, read> = var @location(1) @interpolate(linear, sample)
 }
 
 %foo_inner = func(%inputs:Inputs):void {
@@ -360,10 +360,10 @@ Inputs = struct @align(16) {
 }
 
 $B1: {  # root
-  %foo_front_facing_Input:ptr<__in, bool, read> = var undef @builtin(front_facing)
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @invariant @builtin(position)
-  %foo_loc0_Input:ptr<__in, f32, read> = var undef @location(0)
-  %foo_loc1_Input:ptr<__in, f32, read> = var undef @location(1) @interpolate(linear, sample)
+  %foo_front_facing_Input:ptr<__in, bool, read> = var @builtin(front_facing)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @invariant @builtin(position)
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0)
+  %foo_loc1_Input:ptr<__in, f32, read> = var @location(1) @interpolate(linear, sample)
 }
 
 %foo_inner = func(%front_facing:bool, %inputs:Inputs, %color2:f32):void {
@@ -421,7 +421,7 @@ TEST_F(SpirvWriter_ShaderIOTest, ReturnValue_NonStructBuiltin) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_position_Output:ptr<__out, vec4<f32>, write> = var undef @invariant @builtin(position)
+  %foo_position_Output:ptr<__out, vec4<f32>, write> = var @invariant @builtin(position)
 }
 
 %foo_inner = func():vec4<f32> {
@@ -465,7 +465,7 @@ TEST_F(SpirvWriter_ShaderIOTest, ReturnValue_NonStructLocation) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_loc1_Output:ptr<__out, vec4<f32>, write> = var undef @location(1)
+  %foo_loc1_Output:ptr<__out, vec4<f32>, write> = var @location(1)
 }
 
 %foo_inner = func():vec4<f32> {
@@ -551,9 +551,9 @@ Outputs = struct @align(16) {
 }
 
 $B1: {  # root
-  %foo_position_Output:ptr<__out, vec4<f32>, write> = var undef @invariant @builtin(position)
-  %foo_loc0_Output:ptr<__out, f32, write> = var undef @location(0)
-  %foo_loc1_Output:ptr<__out, f32, write> = var undef @location(1) @interpolate(linear, sample)
+  %foo_position_Output:ptr<__out, vec4<f32>, write> = var @invariant @builtin(position)
+  %foo_loc0_Output:ptr<__out, f32, write> = var @location(0)
+  %foo_loc1_Output:ptr<__out, f32, write> = var @location(1) @interpolate(linear, sample)
 }
 
 %foo_inner = func():Outputs {
@@ -631,8 +631,8 @@ Output = struct @align(4) {
 }
 
 $B1: {  # root
-  %foo_loc0_idx0_Output:ptr<__out, f32, write> = var undef @location(0) @blend_src(0)
-  %foo_loc0_idx1_Output:ptr<__out, f32, write> = var undef @location(0) @blend_src(1)
+  %foo_loc0_idx0_Output:ptr<__out, f32, write> = var @location(0) @blend_src(0)
+  %foo_loc0_idx1_Output:ptr<__out, f32, write> = var @location(0) @blend_src(1)
 }
 
 %foo_inner = func():Output {
@@ -697,7 +697,7 @@ Outputs = struct @align(16) {
 }
 
 $B1: {  # root
-  %1:ptr<storage, Outputs, read> = var undef @binding_point(0, 0)
+  %1:ptr<storage, Outputs, read> = var @binding_point(0, 0)
 }
 
 %vert = @vertex func():Outputs {
@@ -716,9 +716,9 @@ Outputs = struct @align(16) {
 }
 
 $B1: {  # root
-  %1:ptr<storage, Outputs, read> = var undef @binding_point(0, 0)
-  %vert_position_Output:ptr<__out, vec4<f32>, write> = var undef @builtin(position)
-  %vert_loc0_Output:ptr<__out, vec4<f32>, write> = var undef @location(0)
+  %1:ptr<storage, Outputs, read> = var @binding_point(0, 0)
+  %vert_position_Output:ptr<__out, vec4<f32>, write> = var @builtin(position)
+  %vert_loc0_Output:ptr<__out, vec4<f32>, write> = var @location(0)
 }
 
 %vert_inner = func():Outputs {
@@ -799,9 +799,9 @@ Outputs = struct @align(4) {
 }
 
 $B1: {  # root
-  %foo_sample_mask_Input:ptr<__in, array<u32, 1>, read> = var undef @builtin(sample_mask)
-  %foo_loc0_Output:ptr<__out, f32, write> = var undef @location(0)
-  %foo_sample_mask_Output:ptr<__out, array<u32, 1>, write> = var undef @builtin(sample_mask)
+  %foo_sample_mask_Input:ptr<__in, array<u32, 1>, read> = var @builtin(sample_mask)
+  %foo_loc0_Output:ptr<__out, f32, write> = var @location(0)
+  %foo_sample_mask_Output:ptr<__out, array<u32, 1>, write> = var @builtin(sample_mask)
 }
 
 %foo_inner = func(%mask_in:u32):Outputs {
@@ -884,9 +884,9 @@ MyStruct = struct @align(4) {
 }
 
 $B1: {  # root
-  %vert_loc1_Input:ptr<__in, f32, read> = var undef @location(1)
-  %vert_loc2_Input:ptr<__in, i32, read> = var undef @location(2)
-  %vert_position_Output:ptr<__out, vec4<f32>, write> = var undef @invariant @builtin(position)
+  %vert_loc1_Input:ptr<__in, f32, read> = var @location(1)
+  %vert_loc2_Input:ptr<__in, i32, read> = var @location(2)
+  %vert_position_Output:ptr<__out, vec4<f32>, write> = var @invariant @builtin(position)
 }
 
 %vert_inner = func(%input:MyStruct, %ival:i32):vec4<f32> {
@@ -957,7 +957,7 @@ MyStruct = struct @align(4) {
 }
 
 $B1: {  # root
-  %frag1_loc1_Output:ptr<__out, f32, write> = var undef @location(1)
+  %frag1_loc1_Output:ptr<__out, f32, write> = var @location(1)
 }
 
 %frag1_inner = func():MyStruct {
@@ -1004,7 +1004,7 @@ TEST_F(SpirvWriter_ShaderIOTest, InterpolationOnFragmentOutput_NonStruct) {
 
     auto* expect = R"(
 $B1: {  # root
-  %frag2_loc0_Output:ptr<__out, i32, write> = var undef @location(0)
+  %frag2_loc0_Output:ptr<__out, i32, write> = var @location(0)
 }
 
 %frag2_inner = func():i32 {
@@ -1080,9 +1080,9 @@ tint_immediate_data_struct = struct @align(4), @block {
 }
 
 $B1: {  # root
-  %tint_immediate_data:ptr<immediate, tint_immediate_data_struct, read> = var undef
-  %foo_loc0_Output:ptr<__out, f32, write> = var undef @location(0)
-  %foo_frag_depth_Output:ptr<__out, f32, write> = var undef @builtin(frag_depth)
+  %tint_immediate_data:ptr<immediate, tint_immediate_data_struct, read> = var
+  %foo_loc0_Output:ptr<__out, f32, write> = var @location(0)
+  %foo_frag_depth_Output:ptr<__out, f32, write> = var @builtin(frag_depth)
 }
 
 %foo_inner = func():Outputs {
@@ -1145,8 +1145,8 @@ TEST_F(SpirvWriter_ShaderIOTest, EmitVertexPointSize) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_position_Output:ptr<__out, vec4<f32>, write> = var undef @builtin(position)
-  %foo___point_size_Output:ptr<__out, f32, write> = var undef @builtin(__point_size)
+  %foo_position_Output:ptr<__out, vec4<f32>, write> = var @builtin(position)
+  %foo___point_size_Output:ptr<__out, f32, write> = var @builtin(__point_size)
 }
 
 %foo_inner = func():vec4<f32> {
@@ -1223,10 +1223,10 @@ Outputs = struct @align(8) {
 }
 
 $B1: {  # root
-  %main_loc1_Input:ptr<__in, f16, read> = var undef @location(1)
-  %main_loc2_Input:ptr<__in, vec4<f16>, read> = var undef @location(2)
-  %main_loc1_Output:ptr<__out, f16, write> = var undef @location(1)
-  %main_loc2_Output:ptr<__out, vec4<f16>, write> = var undef @location(2)
+  %main_loc1_Input:ptr<__in, f16, read> = var @location(1)
+  %main_loc2_Input:ptr<__in, vec4<f16>, read> = var @location(2)
+  %main_loc1_Output:ptr<__out, f16, write> = var @location(1)
+  %main_loc2_Output:ptr<__out, vec4<f16>, write> = var @location(2)
 }
 
 %main_inner = func(%in1:f16, %in2:vec4<f16>):Outputs {
@@ -1307,10 +1307,10 @@ Outputs = struct @align(8) {
 }
 
 $B1: {  # root
-  %main_loc1_Input:ptr<__in, f32, read> = var undef @location(1)
-  %main_loc2_Input:ptr<__in, vec4<f32>, read> = var undef @location(2)
-  %main_loc1_Output:ptr<__out, f32, write> = var undef @location(1)
-  %main_loc2_Output:ptr<__out, vec4<f32>, write> = var undef @location(2)
+  %main_loc1_Input:ptr<__in, f32, read> = var @location(1)
+  %main_loc2_Input:ptr<__in, vec4<f32>, read> = var @location(2)
+  %main_loc1_Output:ptr<__out, f32, write> = var @location(1)
+  %main_loc2_Output:ptr<__out, vec4<f32>, write> = var @location(2)
 }
 
 %main_inner = func(%in1:f16, %in2:vec4<f16>):Outputs {
@@ -1374,9 +1374,9 @@ TEST_F(SpirvWriter_ShaderIOTest, ForcePixelCenters_SampleInterpolation) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @builtin(position)
-  %foo_loc0_Input:ptr<__in, f32, read> = var undef @location(0) @interpolate(linear, sample)
-  %foo_loc1_Input:ptr<__in, vec4<f32>, read> = var undef @location(1) @interpolate(perspective, center)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @builtin(position)
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0) @interpolate(linear, sample)
+  %foo_loc1_Input:ptr<__in, vec4<f32>, read> = var @location(1) @interpolate(perspective, center)
 }
 
 %foo_inner = func(%position:vec4<f32>, %color:f32):void {
@@ -1439,9 +1439,9 @@ TEST_F(SpirvWriter_ShaderIOTest, ForcePixelCenters_SampleIndex) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @builtin(position)
-  %foo_sample_index_Input:ptr<__in, u32, read> = var undef @interpolate(flat) @builtin(sample_index)
-  %foo_loc1_Input:ptr<__in, vec4<f32>, read> = var undef @location(1) @interpolate(perspective, center)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @builtin(position)
+  %foo_sample_index_Input:ptr<__in, u32, read> = var @interpolate(flat) @builtin(sample_index)
+  %foo_loc1_Input:ptr<__in, vec4<f32>, read> = var @location(1) @interpolate(perspective, center)
 }
 
 %foo_inner = func(%position:vec4<f32>, %idx:u32):void {
@@ -1504,9 +1504,9 @@ TEST_F(SpirvWriter_ShaderIOTest, ForcePixelCenters_NoModification) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @builtin(position)
-  %foo_loc0_Input:ptr<__in, f32, read> = var undef @location(0)
-  %foo_loc1_Input:ptr<__in, vec4<f32>, read> = var undef @location(1) @interpolate(perspective, center)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @builtin(position)
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0)
+  %foo_loc1_Input:ptr<__in, vec4<f32>, read> = var @location(1) @interpolate(perspective, center)
 }
 
 %foo_inner = func(%position:vec4<f32>, %color:f32):void {
@@ -1592,9 +1592,9 @@ MyStruct = struct @align(4) {
 }
 
 $B1: {  # root
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @builtin(position)
-  %foo_loc1_Input:ptr<__in, f32, read> = var undef @location(1) @interpolate(linear, sample)
-  %foo_loc0_Input:ptr<__in, vec4<f32>, read> = var undef @location(0) @interpolate(perspective, center)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @builtin(position)
+  %foo_loc1_Input:ptr<__in, f32, read> = var @location(1) @interpolate(linear, sample)
+  %foo_loc0_Input:ptr<__in, vec4<f32>, read> = var @location(0) @interpolate(perspective, center)
 }
 
 %foo_inner = func(%position:vec4<f32>, %input:MyStruct):void {
@@ -1676,9 +1676,9 @@ MyStruct = struct @align(4) {
 }
 
 $B1: {  # root
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @builtin(position)
-  %foo_sample_index_Input:ptr<__in, u32, read> = var undef @interpolate(flat) @builtin(sample_index)
-  %foo_loc0_Input:ptr<__in, vec4<f32>, read> = var undef @location(0) @interpolate(perspective, center)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @builtin(position)
+  %foo_sample_index_Input:ptr<__in, u32, read> = var @interpolate(flat) @builtin(sample_index)
+  %foo_loc0_Input:ptr<__in, vec4<f32>, read> = var @location(0) @interpolate(perspective, center)
 }
 
 %foo_inner = func(%position:vec4<f32>, %input:MyStruct):void {
@@ -1744,9 +1744,9 @@ TEST_F(SpirvWriter_ShaderIOTest, ForcePixelCenters_PositionNotUsed) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_position_Input:ptr<__in, vec4<f32>, read> = var undef @builtin(position)
-  %foo_loc0_Input:ptr<__in, f32, read> = var undef @location(0) @interpolate(linear, sample)
-  %foo_loc1_Input:ptr<__in, vec4<f32>, read> = var undef @location(1) @interpolate(perspective, center)
+  %foo_position_Input:ptr<__in, vec4<f32>, read> = var @builtin(position)
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0) @interpolate(linear, sample)
+  %foo_loc1_Input:ptr<__in, vec4<f32>, read> = var @location(1) @interpolate(perspective, center)
 }
 
 %foo_inner = func(%position:vec4<f32>, %color:f32):void {
@@ -1782,6 +1782,66 @@ $B1: {  # root
     EXPECT_EQ(expect, str());
 }
 
+TEST_F(SpirvWriter_ShaderIOTest, ForcePixelCenters_LocationClash_Fragment) {
+    auto* position = b.FunctionParam("position", ty.vec4f());
+    position->SetBuiltin(core::BuiltinValue::kPosition);
+    auto* color = b.FunctionParam("color", ty.f32());
+    color->SetLocation(1);
+
+    auto* ep = b.Function("foo", ty.void_());
+    ep->SetParams({position, color});
+    ep->SetStage(core::ir::Function::PipelineStage::kFragment);
+
+    b.Append(ep->Block(), [&] {
+        b.Let("p", position);
+        b.Return(ep);
+    });
+
+    core::ir::transform::ImmediateDataLayout immediate_data;
+    ShaderIOConfig config{immediate_data};
+    config.polyfill_pixel_center = 1;
+
+    auto result = RunWithFailure(ShaderIO, config);
+    EXPECT_NE(result, Success);
+    EXPECT_EQ(result.Failure().reason,
+              "location for center_pos interpolant clashes with user-declared location");
+}
+
+TEST_F(SpirvWriter_ShaderIOTest, ForcePixelCenters_LocationClash_Vertex) {
+    auto* str_ty =
+        ty.Struct(mod.symbols.New("Outputs"), {
+                                                  {
+                                                      mod.symbols.New("position"),
+                                                      ty.vec4f(),
+                                                      core::IOAttributes{
+                                                          .builtin = core::BuiltinValue::kPosition,
+                                                      },
+                                                  },
+                                                  {
+                                                      mod.symbols.New("color"),
+                                                      ty.f32(),
+                                                      core::IOAttributes{
+                                                          .location = 1u,
+                                                      },
+                                                  },
+                                              });
+
+    auto* ep = b.Function("foo", str_ty);
+    ep->SetStage(core::ir::Function::PipelineStage::kVertex);
+
+    b.Append(ep->Block(),
+             [&] { b.Return(ep, b.Construct(str_ty, b.Construct(ty.vec4f(), 0_f), 0.5_f)); });
+
+    core::ir::transform::ImmediateDataLayout immediate_data;
+    ShaderIOConfig config{immediate_data};
+    config.polyfill_pixel_center = 1;
+
+    auto result = RunWithFailure(ShaderIO, config);
+    EXPECT_NE(result, Success);
+    EXPECT_EQ(result.Failure().reason,
+              "location for center_pos interpolant clashes with user-declared location");
+}
+
 TEST_F(SpirvWriter_ShaderIOTest, WorkgroupIndex_ReuseExistingBuiltins) {
     auto* workgroup_id = b.FunctionParam("wgid", ty.vec3u());
     workgroup_id->SetBuiltin(core::BuiltinValue::kWorkgroupId);
@@ -1812,8 +1872,8 @@ TEST_F(SpirvWriter_ShaderIOTest, WorkgroupIndex_ReuseExistingBuiltins) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_workgroup_id_Input:ptr<__in, vec3<u32>, read> = var undef @builtin(workgroup_id)
-  %foo_num_workgroups_Input:ptr<__in, vec3<u32>, read> = var undef @builtin(num_workgroups)
+  %foo_workgroup_id_Input:ptr<__in, vec3<u32>, read> = var @builtin(workgroup_id)
+  %foo_num_workgroups_Input:ptr<__in, vec3<u32>, read> = var @builtin(num_workgroups)
 }
 
 %foo_inner = func(%wgid:vec3<u32>, %numwgs:vec3<u32>, %wgindex:u32):void {
@@ -1876,8 +1936,8 @@ TEST_F(SpirvWriter_ShaderIOTest, WorkgroupIndex_AddMissingBuiltins) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_workgroup_id_Input:ptr<__in, vec3<u32>, read> = var undef @builtin(workgroup_id)
-  %foo_num_workgroups_Input:ptr<__in, vec3<u32>, read> = var undef @builtin(num_workgroups)
+  %foo_workgroup_id_Input:ptr<__in, vec3<u32>, read> = var @builtin(workgroup_id)
+  %foo_num_workgroups_Input:ptr<__in, vec3<u32>, read> = var @builtin(num_workgroups)
 }
 
 %foo_inner = func(%wgindex:u32):void {
@@ -1941,8 +2001,8 @@ TEST_F(SpirvWriter_ShaderIOTest, GlobalInvocationIndex_ReuseExistingBuiltins) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_num_workgroups_Input:ptr<__in, vec3<u32>, read> = var undef @builtin(num_workgroups)
-  %foo_global_invocation_id_Input:ptr<__in, vec3<u32>, read> = var undef @builtin(global_invocation_id)
+  %foo_num_workgroups_Input:ptr<__in, vec3<u32>, read> = var @builtin(num_workgroups)
+  %foo_global_invocation_id_Input:ptr<__in, vec3<u32>, read> = var @builtin(global_invocation_id)
 }
 
 %foo_inner = func(%numwgs:vec3<u32>, %gindex:u32):void {
@@ -2006,8 +2066,8 @@ TEST_F(SpirvWriter_ShaderIOTest, GlobalInvocationIndex_AddMissingBuiltins) {
 
     auto* expect = R"(
 $B1: {  # root
-  %foo_num_workgroups_Input:ptr<__in, vec3<u32>, read> = var undef @builtin(num_workgroups)
-  %foo_global_invocation_id_Input:ptr<__in, vec3<u32>, read> = var undef @builtin(global_invocation_id)
+  %foo_num_workgroups_Input:ptr<__in, vec3<u32>, read> = var @builtin(num_workgroups)
+  %foo_global_invocation_id_Input:ptr<__in, vec3<u32>, read> = var @builtin(global_invocation_id)
 }
 
 %foo_inner = func(%gindex:u32):void {
@@ -2041,6 +2101,263 @@ $B1: {  # root
 
     core::ir::transform::ImmediateDataLayout immediate_data;
     ShaderIOConfig config{immediate_data};
+    Run(ShaderIO, config);
+
+    EXPECT_EQ(expect, str());
+}
+
+TEST_F(SpirvWriter_ShaderIOTest, GuardSampleRateFragmentShaders_WithSampleIndex) {
+    auto* color = b.FunctionParam("color", ty.f32());
+    color->SetLocation(0);
+    auto* sid = b.FunctionParam("sid", ty.u32());
+    sid->SetBuiltin(core::BuiltinValue::kSampleIndex);
+
+    auto* ep = b.Function("foo", ty.vec4f());
+    ep->SetParams({color, sid});
+    ep->SetStage(core::ir::Function::PipelineStage::kFragment);
+    ep->SetReturnLocation(0);
+
+    b.Append(ep->Block(), [&] {
+        auto* f = b.Convert(ty.f32(), sid);
+        b.Return(ep, b.Construct(ty.vec4f(), color, f, 0_f, 1_f));
+    });
+
+    auto* src = R"(
+%foo = @fragment func(%color:f32 [@location(0)], %sid:u32 [@sample_index]):vec4<f32> [@location(0)] {
+  $B1: {
+    %4:f32 = convert %sid
+    %5:vec4<f32> = construct %color, %4, 0.0f, 1.0f
+    ret %5
+  }
+}
+)";
+    EXPECT_EQ(src, str());
+
+    auto* expect = R"(
+$B1: {  # root
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0)
+  %foo_sample_index_Input:ptr<__in, u32, read> = var @interpolate(flat) @builtin(sample_index)
+  %foo_loc0_Output:ptr<__out, vec4<f32>, write> = var @location(0)
+}
+
+%foo_inner = func(%color:f32, %sid:u32):vec4<f32> {
+  $B2: {
+    %7:f32 = convert %sid
+    %8:vec4<f32> = construct %color, %7, 0.0f, 1.0f
+    ret %8
+  }
+}
+%foo = @fragment func():void {
+  $B3: {
+    %10:u32 = load %foo_sample_index_Input
+    %11:bool = neq %10, 4042322160u
+    if %11 [t: $B4] {  # if_1
+      $B4: {  # true
+        %12:f32 = load %foo_loc0_Input
+        %13:u32 = load %foo_sample_index_Input
+        %14:vec4<f32> = call %foo_inner, %12, %13
+        store %foo_loc0_Output, %14
+        ret
+      }
+    }
+    ret
+  }
+}
+)";
+
+    core::ir::transform::ImmediateDataLayout immediate_data;
+    ShaderIOConfig config{immediate_data};
+    config.guard_sample_rate_fragment_shaders = true;
+    Run(ShaderIO, config);
+
+    EXPECT_EQ(expect, str());
+}
+
+TEST_F(SpirvWriter_ShaderIOTest, GuardSampleRateFragmentShaders_WithSampleInterpolation) {
+    auto* color = b.FunctionParam("color", ty.f32());
+    color->SetLocation(0);
+    color->SetInterpolation(core::Interpolation{core::InterpolationType::kLinear,
+                                                core::InterpolationSampling::kSample});
+
+    auto* ep = b.Function("foo", ty.vec4f());
+    ep->SetParams({color});
+    ep->SetStage(core::ir::Function::PipelineStage::kFragment);
+    ep->SetReturnLocation(0);
+
+    b.Append(ep->Block(), [&] { b.Return(ep, b.Construct(ty.vec4f(), color, 0_f, 0_f, 1_f)); });
+
+    auto* src = R"(
+%foo = @fragment func(%color:f32 [@location(0), @interpolate(linear, sample)]):vec4<f32> [@location(0)] {
+  $B1: {
+    %3:vec4<f32> = construct %color, 0.0f, 0.0f, 1.0f
+    ret %3
+  }
+}
+)";
+    EXPECT_EQ(src, str());
+
+    auto* expect = R"(
+$B1: {  # root
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0) @interpolate(linear, sample)
+  %foo_sample_index_Input:ptr<__in, u32, read> = var @interpolate(flat) @builtin(sample_index)
+  %foo_loc0_Output:ptr<__out, vec4<f32>, write> = var @location(0)
+}
+
+%foo_inner = func(%color:f32):vec4<f32> {
+  $B2: {
+    %6:vec4<f32> = construct %color, 0.0f, 0.0f, 1.0f
+    ret %6
+  }
+}
+%foo = @fragment func():void {
+  $B3: {
+    %8:u32 = load %foo_sample_index_Input
+    %9:bool = neq %8, 4042322160u
+    if %9 [t: $B4] {  # if_1
+      $B4: {  # true
+        %10:f32 = load %foo_loc0_Input
+        %11:vec4<f32> = call %foo_inner, %10
+        store %foo_loc0_Output, %11
+        ret
+      }
+    }
+    ret
+  }
+}
+)";
+
+    core::ir::transform::ImmediateDataLayout immediate_data;
+    ShaderIOConfig config{immediate_data};
+    config.guard_sample_rate_fragment_shaders = true;
+    Run(ShaderIO, config);
+
+    EXPECT_EQ(expect, str());
+}
+
+TEST_F(SpirvWriter_ShaderIOTest, GuardSampleRateFragmentShaders_WithMultisampledFramebufferFetch) {
+    mod.properties.Add(core::ir::Property::kAllowNonCoreTypes);
+
+    auto* color = b.FunctionParam("color", ty.vec4f());
+    color->SetColor(0);
+
+    auto* ep = b.Function("foo", ty.vec4f());
+    ep->SetParams({color});
+    ep->SetStage(core::ir::Function::PipelineStage::kFragment);
+    ep->SetReturnLocation(0);
+
+    b.Append(ep->Block(), [&] { b.Return(ep, color); });
+
+    auto* expect = R"(
+$B1: {  # root
+  %foo_Input:ptr<handle, spirv.image<f32, subpass_data, not_depth, non_arrayed, multi_sampled, rw_op_compatible, undefined, read>, read> = var @binding_point(0, 1) @input_attachment_index(0)
+  %foo_sample_index_Input:ptr<__in, u32, read> = var @interpolate(flat) @builtin(sample_index)
+  %foo_loc0_Output:ptr<__out, vec4<f32>, write> = var @location(0)
+}
+
+%foo_inner = func(%color:vec4<f32>):vec4<f32> {
+  $B2: {
+    ret %color
+  }
+}
+%foo = @fragment func():void {
+  $B3: {
+    %7:u32 = load %foo_sample_index_Input
+    %8:bool = neq %7, 4042322160u
+    if %8 [t: $B4] {  # if_1
+      $B4: {  # true
+        %9:spirv.image<f32, subpass_data, not_depth, non_arrayed, multi_sampled, rw_op_compatible, undefined, read> = load %foo_Input
+        %10:u32 = load %foo_sample_index_Input
+        %11:vec4<f32> = spirv.image_read %9, vec2<i32>(0i), 64u, %10
+        %12:vec4<f32> = call %foo_inner, %11
+        store %foo_loc0_Output, %12
+        ret
+      }
+    }
+    ret
+  }
+}
+)";
+
+    core::ir::transform::ImmediateDataLayout immediate_data;
+    ShaderIOConfig config{immediate_data};
+    config.colour_index_to_binding_point[0] = BindingPoint{0, 1};
+    config.multisampled_framebuffer_fetch = true;
+    config.guard_sample_rate_fragment_shaders = true;
+    Run(ShaderIO, config);
+
+    EXPECT_EQ(expect, str());
+}
+
+TEST_F(SpirvWriter_ShaderIOTest, GuardSampleRateFragmentShaders_NoSampleRateInputs) {
+    auto* color = b.FunctionParam("color", ty.f32());
+    color->SetLocation(0);
+
+    auto* ep = b.Function("foo", ty.vec4f());
+    ep->SetParams({color});
+    ep->SetStage(core::ir::Function::PipelineStage::kFragment);
+    ep->SetReturnLocation(0);
+
+    b.Append(ep->Block(), [&] { b.Return(ep, b.Construct(ty.vec4f(), color, 0_f, 0_f, 1_f)); });
+
+    auto* expect = R"(
+$B1: {  # root
+  %foo_loc0_Input:ptr<__in, f32, read> = var @location(0)
+  %foo_loc0_Output:ptr<__out, vec4<f32>, write> = var @location(0)
+}
+
+%foo_inner = func(%color:f32):vec4<f32> {
+  $B2: {
+    %5:vec4<f32> = construct %color, 0.0f, 0.0f, 1.0f
+    ret %5
+  }
+}
+%foo = @fragment func():void {
+  $B3: {
+    %7:f32 = load %foo_loc0_Input
+    %8:vec4<f32> = call %foo_inner, %7
+    store %foo_loc0_Output, %8
+    ret
+  }
+}
+)";
+
+    core::ir::transform::ImmediateDataLayout immediate_data;
+    ShaderIOConfig config{immediate_data};
+    config.guard_sample_rate_fragment_shaders = true;
+    Run(ShaderIO, config);
+
+    EXPECT_EQ(expect, str());
+}
+
+TEST_F(SpirvWriter_ShaderIOTest, GuardSampleRateFragmentShaders_NonFragmentIgnored) {
+    auto* ep = b.Function("foo", ty.vec4f());
+    ep->SetStage(core::ir::Function::PipelineStage::kVertex);
+    ep->SetReturnBuiltin(core::BuiltinValue::kPosition);
+
+    b.Append(ep->Block(), [&] { b.Return(ep, b.Splat(ty.vec4f(), 0_f)); });
+
+    auto* expect = R"(
+$B1: {  # root
+  %foo_position_Output:ptr<__out, vec4<f32>, write> = var @builtin(position)
+}
+
+%foo_inner = func():vec4<f32> {
+  $B2: {
+    ret vec4<f32>(0.0f)
+  }
+}
+%foo = @vertex func():void {
+  $B3: {
+    %4:vec4<f32> = call %foo_inner
+    store %foo_position_Output, %4
+    ret
+  }
+}
+)";
+
+    core::ir::transform::ImmediateDataLayout immediate_data;
+    ShaderIOConfig config{immediate_data};
+    config.guard_sample_rate_fragment_shaders = true;
     Run(ShaderIO, config);
 
     EXPECT_EQ(expect, str());

@@ -154,6 +154,10 @@ struct Options {
         /// select-based whole vector write operation.
         bool polyfill_bool_vec_dynamic_store = false;
 
+        /// Set to `true` to wrap sample-rate fragment shader entry points in a sample_index
+        /// branch. Works around a sample-rate splitting bug in Imagination/PowerVR drivers.
+        bool guard_sample_rate_fragment_shaders = false;
+
         TINT_REFLECT(Workarounds,
                      polyfill_case_switch,
                      scalarize_max_min_clamp,
@@ -172,7 +176,8 @@ struct Options {
                      collapse_subgroup_min_max,
                      replace_workgroup_atomic_store_with_exchange,
                      replace_unsigned_compare_zero,
-                     polyfill_bool_vec_dynamic_store);
+                     polyfill_bool_vec_dynamic_store,
+                     guard_sample_rate_fragment_shaders);
     };
 
     /// Any options which are controlled by the presence/absence of a vulkan extension.
@@ -199,9 +204,13 @@ struct Options {
         /// Set to `true` to skip robustness transform on textures.
         bool disable_image_robustness = false;
 
-        /// Set to `true` to disable index clamping on the runtime-sized arrays in robustness
-        /// transform.
-        bool disable_runtime_sized_array_index_clamping = false;
+        /// Set to `true` to disable index clamping on the runtime-sized storage arrays in
+        /// robustness transform.
+        bool disable_storage_runtime_sized_array_index_clamping = false;
+
+        /// Set to `true` to disable index clamping on the runtime-sized uniform arrays in
+        /// robustness transform.
+        bool disable_uniform_runtime_sized_array_index_clamping = false;
 
         /// Set to `true` to disable bounds checks on subgroup matrix load/store in the storage
         /// address space. Set by
@@ -225,7 +234,8 @@ struct Options {
                      use_zero_initialize_workgroup_memory,
                      use_vulkan_memory_model,
                      disable_image_robustness,
-                     disable_runtime_sized_array_index_clamping,
+                     disable_storage_runtime_sized_array_index_clamping,
+                     disable_uniform_runtime_sized_array_index_clamping,
                      disable_storage_subgroup_matrix_clamping,
                      dot_4x8_packed,
                      use_maximal_reconvergence,

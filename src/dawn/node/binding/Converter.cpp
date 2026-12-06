@@ -1423,11 +1423,20 @@ bool Converter::Convert(wgpu::RenderPassColorAttachment& out,
         return false;
     }
 
-    return Convert(out.view, in.view, "RenderPassColorAttachment.view") &&  //
-           Convert(out.depthSlice, in.depthSlice) &&                        //
-           Convert(out.clearValue, in.clearValue) &&                        //
-           Convert(out.loadOp, in.loadOp) &&                                //
-           Convert(out.storeOp, in.storeOp);
+    if (!(Convert(out.view, in.view, "RenderPassColorAttachment.view") &&  //
+          Convert(out.depthSlice, in.depthSlice) &&                        //
+          Convert(out.clearValue, in.clearValue) &&                        //
+          Convert(out.loadOp, in.loadOp) &&                                //
+          Convert(out.storeOp, in.storeOp))) {
+        return false;
+    }
+    // WGPU_DEPTH_SLICE_UNDEFINED is 0xFFFFFFFF, so a depthSlice given as 0xFFFFFFFF would read as
+    // one not given. A given depthSlice that large is invalid on every texture, as is 0xFFFFFFFE,
+    // so Dawn validates that instead.
+    if (in.depthSlice.has_value() && out.depthSlice == WGPU_DEPTH_SLICE_UNDEFINED) {
+        out.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED - 1;
+    }
+    return true;
 }
 
 bool Converter::Convert(wgpu::RenderPassDepthStencilAttachment& out,

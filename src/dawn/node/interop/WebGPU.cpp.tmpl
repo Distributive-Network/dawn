@@ -172,7 +172,8 @@ public:
 {{-  end}}
 {{-  range $a := $attributes}}
 {{-   if HasAnnotation $a "SameObject"}}
-    // The [SameObject] value of {{$a.Name}}, created on first access.
+    // The [SameObject] value of {{$a.Name}}, created when the object is bound. The reference also keeps
+    // a promise alive, whose finalizer would otherwise free the state the implementation still holds.
     Napi::Reference<Napi::Value> sameObject{{Title $a.Name}};
 {{-   end}}
 {{-  end}}
@@ -307,10 +308,6 @@ public:
 {{-  range $a := $attributes}}
 {{-   if HasAnnotation $a "SameObject"}}
     Napi::Value get{{Title $a.Name}}(const Napi::CallbackInfo& info) {
-      if (sameObject{{Title $a.Name}}.IsEmpty()) {
-        sameObject{{Title $a.Name}} =
-          Napi::Persistent(ToJS(info.Env(), impl->get{{Title $a.Name}}(info.Env())));
-      }
       return sameObject{{Title $a.Name}}.Value();
     }
 {{-   end}}
@@ -457,6 +454,11 @@ Interface<{{$.Name}}> {{$.Name}}::Bind(Napi::Env env, std::unique_ptr<{{$.Name}}
   });
   auto* wrapper = Wrappers::W{{$.Name}}::Unwrap(object);
   wrapper->impl = std::move(impl);
+{{- range $a := AttributesOf $}}
+{{-   if HasAnnotation $a "SameObject"}}
+  wrapper->sameObject{{Title $a.Name}} = Napi::Persistent(ToJS(env, wrapper->impl->get{{Title $a.Name}}(env)));
+{{-   end}}
+{{- end}}
 
 
   return Interface<{{$.Name}}>(object);

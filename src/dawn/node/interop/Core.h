@@ -663,7 +663,7 @@ class Converter<std::vector<T>> {
   public:
     static inline Result FromJS(Napi::Env env, Napi::Value value, std::vector<T>& out) {
         if (!value.IsArray()) {
-            return Error("value is not an array");
+            return FromIterable(env, value, out);
         }
         auto arr = value.As<Napi::Array>();
         std::vector<T> vec(arr.Length());
@@ -672,6 +672,42 @@ class Converter<std::vector<T>> {
             if (!res) {
                 return res.Append("for array element ", i);
             }
+        }
+        out = std::move(vec);
+        return Success;
+    }
+    // WebIDL sequence<T> from any object with a Symbol.iterator method, e.g. a Set.
+    static inline Result FromIterable(Napi::Env env, Napi::Value value, std::vector<T>& out) {
+        if (!value.IsObject()) {
+            return Error("value is not an array or iterable object");
+        }
+        Napi::Value method = value.As<Napi::Object>().Get(Napi::Symbol::WellKnown(env, "iterator"));
+        if (!method.IsFunction()) {
+            return Error("value is not an array or iterable object");
+        }
+        Napi::Value iterator = method.As<Napi::Function>().Call(value, {});
+        if (!iterator.IsObject()) {
+            return Error("Symbol.iterator did not return an object");
+        }
+        Napi::Value next = iterator.As<Napi::Object>().Get("next");
+        if (!next.IsFunction()) {
+            return Error("iterator has no next method");
+        }
+        std::vector<T> vec;
+        for (;;) {
+            Napi::Value step = next.As<Napi::Function>().Call(iterator, {});
+            if (!step.IsObject()) {
+                return Error("iterator result is not an object");
+            }
+            if (step.As<Napi::Object>().Get("done").ToBoolean().Value()) {
+                break;
+            }
+            T element{};
+            auto res = Converter<T>::FromJS(env, step.As<Napi::Object>().Get("value"), element);
+            if (!res) {
+                return res.Append("for sequence element ", vec.size());
+            }
+            vec.push_back(std::move(element));
         }
         out = std::move(vec);
         return Success;

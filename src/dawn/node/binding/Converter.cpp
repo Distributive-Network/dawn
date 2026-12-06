@@ -177,17 +177,43 @@ bool Converter::Convert(wgpu::TexelCopyBufferInfo& out, const interop::GPUTexelC
 bool Converter::Convert(BufferSource& out, interop::BufferSource in) {
     out = {};
     if (auto* view = std::get_if<interop::ArrayBufferView>(&in)) {
+        napi_typedarray_type type = napi_uint8_array;
+        // SAFETY: Node-API does not expose a span directly. ByteOffset() and ByteLength()
+        // represent the view into the backing ArrayBuffer, guaranteeing the buffer provides
+        // storage of at least ByteOffset() + ByteLength() bytes.
+        auto setSpan = [&](auto&& v) {
+            out.data =
+                DAWN_UNSAFE_BUFFERS(static_cast<uint8_t*>(v.ArrayBuffer().Data()) + v.ByteOffset());
+            out.size = v.ByteLength();
+        };
         std::visit(
             [&](auto&& v) {
-                // SAFETY: Node-API does not expose a span directly. ByteOffset() and
-                // ByteLength() represent the view into the backing ArrayBuffer, guaranteeing
-                // the buffer provides storage of at least ByteOffset() + ByteLength() bytes.
-                out.data = DAWN_UNSAFE_BUFFERS(static_cast<uint8_t*>(v.ArrayBuffer().Data()) +
-                                               v.ByteOffset());
-                out.size = v.ByteLength();
-                out.bytesPerElement = v.ElementSize();
+                if constexpr (std::is_same_v<std::decay_t<decltype(v)>,
+                                             interop::AnyArrayBufferView>) {
+                    if (v.value.IsDataView()) {
+                        setSpan(v.value.template As<Napi::DataView>());
+                        out.bytesPerElement = 1;
+                    } else {
+                        auto array = v.value.template As<Napi::TypedArray>();
+                        setSpan(array);
+                        out.bytesPerElement = array.ElementSize();
+                        type = array.TypedArrayType();
+                    }
+                } else {
+                    setSpan(v);
+                    out.bytesPerElement = v.ElementSize();
+                }
             },
             *view);
+        // node-addon-api's ElementSize() is 0 for element types it does not know.
+#ifdef NODE_API_HAS_FLOAT16_ARRAY
+        if (out.bytesPerElement == 0 && type == napi_float16_array) {
+            out.bytesPerElement = 2;
+        }
+#endif
+        if (out.bytesPerElement == 0) {
+            return Throw("unsupported TypedArray element type " + std::to_string(type));
+        }
         return true;
     }
     if (auto* arr = std::get_if<interop::ArrayBuffer>(&in)) {

@@ -78,7 +78,12 @@ using Uint16Array = Napi::TypedArrayOf<uint16_t>;
 using Uint32Array = Napi::TypedArrayOf<uint32_t>;
 using Float32Array = Napi::TypedArrayOf<float>;
 using Float64Array = Napi::TypedArrayOf<double>;
-using DataView = Napi::TypedArray;
+// The last alternative of the ArrayBufferView union: a DataView, or any typed array the union does
+// not name (Uint8ClampedArray, Float16Array, BigInt64Array, BigUint64Array).
+struct AnyArrayBufferView {
+    Napi::Value value;
+};
+using DataView = AnyArrayBufferView;
 
 // Datatype used for undefined values.
 struct UndefinedType {};
@@ -365,6 +370,19 @@ class Converter<Napi::TypedArray> {
         return Error("value is not a TypedArray");
     }
     static inline Napi::Value ToJS(Napi::Env, ArrayBuffer value) { return value; }
+};
+
+template <>
+class Converter<AnyArrayBufferView> {
+  public:
+    static inline Result FromJS(Napi::Env, Napi::Value value, AnyArrayBufferView& out) {
+        if (value.IsDataView() || value.IsTypedArray()) {
+            out.value = value;
+            return Success;
+        }
+        return Error("value is not a DataView or TypedArray");
+    }
+    static inline Napi::Value ToJS(Napi::Env, AnyArrayBufferView view) { return view.value; }
 };
 
 template <typename T>

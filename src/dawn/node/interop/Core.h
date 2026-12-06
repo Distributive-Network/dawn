@@ -748,7 +748,16 @@ class Converter<std::unordered_map<K, V>> {
             return Error("value is not an object");
         }
         auto obj = value.ToObject();
-        auto keys = obj.GetPropertyNames();
+        // A WebIDL record takes the object's own enumerable string keys, not inherited ones.
+        napi_value names;
+        napi_status status = napi_get_all_property_names(
+            env, obj, napi_key_own_only,
+            static_cast<napi_key_filter>(napi_key_enumerable | napi_key_skip_symbols),
+            napi_key_numbers_to_strings, &names);
+        if (status != napi_ok) {
+            return Error("could not get the object's keys");
+        }
+        auto keys = Napi::Array(env, names);
         std::unordered_map<K, V> map(keys.Length());
         for (uint32_t i = 0; i < static_cast<uint32_t>(keys.Length()); i++) {
             K key{};

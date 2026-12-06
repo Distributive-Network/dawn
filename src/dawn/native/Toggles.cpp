@@ -956,6 +956,11 @@ static constexpr ToggleEnumAndInfoList kToggleNameAndInfoList = {{
       "Backend will automatically map the buffer when it's not in use by GPU, to allow "
       "front-end's MapAsync and Unmap calls to become cheap without acquiring any lock internally.",
       "https://crbug.com/dawn/481158754", ToggleStage::Device}},
+    {Toggle::PolyfillBoolVecDynamicLoad,
+     {"polyfill_bool_vec_dynamic_load",
+      "Work around a driver bug on some Qualcomm GPUs where dynamic component loads on "
+      "boolean vectors fail.",
+      "https://crbug.com/587337006", ToggleStage::Device}},
     {Toggle::PolyfillBoolVecDynamicStore,
      {"polyfill_bool_vec_dynamic_store",
       "Workaround a driver bug on some Intel GPUs where dynamic component stores on "
@@ -1008,6 +1013,12 @@ static constexpr ToggleEnumAndInfoList kToggleNameAndInfoList = {{
       "Wrap sample-rate fragment shader entry points in a sample_index branch to work around a "
       "sample-rate splitting bug in Imagination/PowerVR drivers.",
       "https://crbug.com/589728740", ToggleStage::Device}},
+    {Toggle::VulkanPolyfillNestedAggregateConstruct,
+     {"vulkan_polyfill_nested_aggregate_construct",
+      "Build nested structs and arrays in a local variable one member at a time instead of "
+      "emitting OpCompositeConstruct. Works around a shader compiler bug in Qualcomm's "
+      "proprietary Adreno Vulkan driver.",
+      "https://crbug.com/590811404", ToggleStage::Device}},
 
     // Comment to separate the }} so it is clearer what to copy-paste to add a toggle.
 }};

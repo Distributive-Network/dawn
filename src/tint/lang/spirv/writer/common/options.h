@@ -150,6 +150,10 @@ struct Options {
         /// comparisons against one.
         bool replace_unsigned_compare_zero = false;
 
+        /// Set to `true` to polyfill dynamic component loads on boolean vectors with constant
+        /// element extractions and a branchless scalar select chain.
+        bool polyfill_bool_vec_dynamic_load = false;
+
         /// Set to `true` to polyfill dynamic component stores on boolean vectors with a branchless
         /// select-based whole vector write operation.
         bool polyfill_bool_vec_dynamic_store = false;
@@ -157,6 +161,11 @@ struct Options {
         /// Set to `true` to wrap sample-rate fragment shader entry points in a sample_index
         /// branch. Works around a sample-rate splitting bug in Imagination/PowerVR drivers.
         bool guard_sample_rate_fragment_shaders = false;
+
+        /// Set to `true` to build nested structs and arrays in a local variable one member at a
+        /// time instead of emitting `OpCompositeConstruct`.
+        /// Works around a shader compiler bug in Qualcomm's proprietary Adreno driver.
+        bool polyfill_nested_aggregate_construct = false;
 
         TINT_REFLECT(Workarounds,
                      polyfill_case_switch,
@@ -176,8 +185,10 @@ struct Options {
                      collapse_subgroup_min_max,
                      replace_workgroup_atomic_store_with_exchange,
                      replace_unsigned_compare_zero,
+                     polyfill_bool_vec_dynamic_load,
                      polyfill_bool_vec_dynamic_store,
-                     guard_sample_rate_fragment_shaders);
+                     guard_sample_rate_fragment_shaders,
+                     polyfill_nested_aggregate_construct);
     };
 
     /// Any options which are controlled by the presence/absence of a vulkan extension.

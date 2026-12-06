@@ -361,8 +361,12 @@ ResultOrUnknownError<ShaderModule::ModuleAndSpirv> ShaderModule::GetHandleAndSpi
         GetDevice()->IsToggleEnabled(Toggle::VulkanReplaceWorkgroupAtomicStoreWithExchange);
     req.tintOptions.workarounds.replace_unsigned_compare_zero =
         GetDevice()->IsToggleEnabled(Toggle::VulkanReplaceUnsignedCompareZero);
+    req.tintOptions.workarounds.polyfill_bool_vec_dynamic_load =
+        GetDevice()->IsToggleEnabled(Toggle::PolyfillBoolVecDynamicLoad);
     req.tintOptions.workarounds.polyfill_bool_vec_dynamic_store =
         GetDevice()->IsToggleEnabled(Toggle::PolyfillBoolVecDynamicStore);
+    req.tintOptions.workarounds.polyfill_nested_aggregate_construct =
+        GetDevice()->IsToggleEnabled(Toggle::VulkanPolyfillNestedAggregateConstruct);
 
     // Pass matrices to user functions by pointer on Qualcomm devices to workaround a known bug.
     // See crbug.com/tint/2045.

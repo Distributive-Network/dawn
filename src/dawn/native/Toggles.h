@@ -231,6 +231,7 @@ enum class Toggle {
     GLDefer,
     DisableTransientAttachment,
     AutoMapBackendBuffer,
+    PolyfillBoolVecDynamicLoad,
     PolyfillBoolVecDynamicStore,
     VulkanRelaxMaxInterStageShaderVariables,
     Limit3DTexturePotFootprintTo4GB,
@@ -240,6 +241,7 @@ enum class Toggle {
     GLLimitTextureImageUnitsTo13,
     MetalPolyfillExtractBits,
     VulkanGuardSampleRateFragmentShaders,
+    VulkanPolyfillNestedAggregateConstruct,
 
     EnumCount,
     InvalidEnum = EnumCount,

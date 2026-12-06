@@ -721,6 +721,25 @@ class Converter<std::vector<T>> {
     }
 };
 
+// A nullable callback is an EventHandler attribute's type, which WebIDL marks
+// [LegacyTreatNonObjectAsNull]: assigning a value that is not a function sets the handler to null
+// instead of throwing.
+template <>
+class Converter<std::optional<Napi::Function>> {
+  public:
+    static inline Result FromJS(Napi::Env, Napi::Value value, std::optional<Napi::Function>& out) {
+        if (value.IsFunction()) {
+            out = value.As<Napi::Function>();
+        } else {
+            out.reset();
+        }
+        return Success;
+    }
+    static inline Napi::Value ToJS(Napi::Env env, std::optional<Napi::Function> value) {
+        return value.has_value() ? Napi::Value(value.value()) : env.Null();
+    }
+};
+
 template <typename K, typename V>
 class Converter<std::unordered_map<K, V>> {
   public:

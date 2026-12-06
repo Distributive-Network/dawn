@@ -178,6 +178,7 @@ bool Converter::Convert(BufferSource& out, interop::BufferSource in) {
     out = {};
     if (auto* view = std::get_if<interop::ArrayBufferView>(&in)) {
         napi_typedarray_type type = napi_uint8_array;
+        constexpr int kNapiFloat16Array = 11;
         // SAFETY: Node-API does not expose a span directly. ByteOffset() and ByteLength()
         // represent the view into the backing ArrayBuffer, guaranteeing the buffer provides
         // storage of at least ByteOffset() + ByteLength() bytes.
@@ -195,9 +196,19 @@ bool Converter::Convert(BufferSource& out, interop::BufferSource in) {
                         out.bytesPerElement = 1;
                     } else {
                         auto array = v.value.template As<Napi::TypedArray>();
-                        setSpan(array);
-                        out.bytesPerElement = array.ElementSize();
                         type = array.TypedArrayType();
+                        out.bytesPerElement = array.ElementSize();
+                        // node-addon-api's ElementSize() is 0 for element types it does not know,
+                        // and its ByteLength() with it. A Float16Array is napi_float16_array, which
+                        // is 11 in every Node-API that has it, though the Node-API headers Dawn
+                        // builds with may not name it.
+                        if (out.bytesPerElement == 0 &&
+                            static_cast<int>(type) == kNapiFloat16Array) {
+                            out.bytesPerElement = 2;
+                        }
+                        out.data = DAWN_UNSAFE_BUFFERS(
+                            static_cast<uint8_t*>(array.ArrayBuffer().Data()) + array.ByteOffset());
+                        out.size = array.ElementLength() * out.bytesPerElement;
                     }
                 } else {
                     setSpan(v);
@@ -205,12 +216,6 @@ bool Converter::Convert(BufferSource& out, interop::BufferSource in) {
                 }
             },
             *view);
-        // node-addon-api's ElementSize() is 0 for element types it does not know.
-#ifdef NODE_API_HAS_FLOAT16_ARRAY
-        if (out.bytesPerElement == 0 && type == napi_float16_array) {
-            out.bytesPerElement = 2;
-        }
-#endif
         if (out.bytesPerElement == 0) {
             return Throw("unsupported TypedArray element type " + std::to_string(type));
         }

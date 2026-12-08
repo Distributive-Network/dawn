@@ -121,6 +121,11 @@ bool EventTarget::dispatchEvent(Napi::Env env, interop::Event event) {
 
     std::vector<Napi::Value> args{interop::ToJS(env, event)};
     Napi::Value result = dispatchEventFunc.Call(jsEventTarget, args);
+    // An EventTarget that does not return a boolean (a thrown exception, or a non-conforming
+    // implementation) has not canceled the event.
+    if (!result.IsBoolean()) {
+        return true;
+    }
     return result.As<Napi::Boolean>().Value();
 }
 

@@ -177,17 +177,48 @@ bool Converter::Convert(wgpu::TexelCopyBufferInfo& out, const interop::GPUTexelC
 bool Converter::Convert(BufferSource& out, interop::BufferSource in) {
     out = {};
     if (auto* view = std::get_if<interop::ArrayBufferView>(&in)) {
+        napi_typedarray_type type = napi_uint8_array;
+        constexpr int kNapiFloat16Array = 11;
+        // SAFETY: Node-API does not expose a span directly. ByteOffset() and ByteLength()
+        // represent the view into the backing ArrayBuffer, guaranteeing the buffer provides
+        // storage of at least ByteOffset() + ByteLength() bytes.
+        auto setSpan = [&](auto&& v) {
+            out.data =
+                DAWN_UNSAFE_BUFFERS(static_cast<uint8_t*>(v.ArrayBuffer().Data()) + v.ByteOffset());
+            out.size = v.ByteLength();
+        };
         std::visit(
             [&](auto&& v) {
-                // SAFETY: Node-API does not expose a span directly. ByteOffset() and
-                // ByteLength() represent the view into the backing ArrayBuffer, guaranteeing
-                // the buffer provides storage of at least ByteOffset() + ByteLength() bytes.
-                out.data = DAWN_UNSAFE_BUFFERS(static_cast<uint8_t*>(v.ArrayBuffer().Data()) +
-                                               v.ByteOffset());
-                out.size = v.ByteLength();
-                out.bytesPerElement = v.ElementSize();
+                if constexpr (std::is_same_v<std::decay_t<decltype(v)>,
+                                             interop::AnyArrayBufferView>) {
+                    if (v.value.IsDataView()) {
+                        setSpan(v.value.template As<Napi::DataView>());
+                        out.bytesPerElement = 1;
+                    } else {
+                        auto array = v.value.template As<Napi::TypedArray>();
+                        type = array.TypedArrayType();
+                        out.bytesPerElement = array.ElementSize();
+                        // node-addon-api's ElementSize() is 0 for element types it does not know,
+                        // and its ByteLength() with it. A Float16Array is napi_float16_array, which
+                        // is 11 in every Node-API that has it, though the Node-API headers Dawn
+                        // builds with may not name it.
+                        if (out.bytesPerElement == 0 &&
+                            static_cast<int>(type) == kNapiFloat16Array) {
+                            out.bytesPerElement = 2;
+                        }
+                        out.data = DAWN_UNSAFE_BUFFERS(
+                            static_cast<uint8_t*>(array.ArrayBuffer().Data()) + array.ByteOffset());
+                        out.size = array.ElementLength() * out.bytesPerElement;
+                    }
+                } else {
+                    setSpan(v);
+                    out.bytesPerElement = v.ElementSize();
+                }
             },
             *view);
+        if (out.bytesPerElement == 0) {
+            return Throw("unsupported TypedArray element type " + std::to_string(type));
+        }
         return true;
     }
     if (auto* arr = std::get_if<interop::ArrayBuffer>(&in)) {
@@ -1392,11 +1423,20 @@ bool Converter::Convert(wgpu::RenderPassColorAttachment& out,
         return false;
     }
 
-    return Convert(out.view, in.view, "RenderPassColorAttachment.view") &&  //
-           Convert(out.depthSlice, in.depthSlice) &&                        //
-           Convert(out.clearValue, in.clearValue) &&                        //
-           Convert(out.loadOp, in.loadOp) &&                                //
-           Convert(out.storeOp, in.storeOp);
+    if (!(Convert(out.view, in.view, "RenderPassColorAttachment.view") &&  //
+          Convert(out.depthSlice, in.depthSlice) &&                        //
+          Convert(out.clearValue, in.clearValue) &&                        //
+          Convert(out.loadOp, in.loadOp) &&                                //
+          Convert(out.storeOp, in.storeOp))) {
+        return false;
+    }
+    // WGPU_DEPTH_SLICE_UNDEFINED is 0xFFFFFFFF, so a depthSlice given as 0xFFFFFFFF would read as
+    // one not given. A given depthSlice that large is invalid on every texture, as is 0xFFFFFFFE,
+    // so Dawn validates that instead.
+    if (in.depthSlice.has_value() && out.depthSlice == WGPU_DEPTH_SLICE_UNDEFINED) {
+        out.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED - 1;
+    }
+    return true;
 }
 
 bool Converter::Convert(wgpu::RenderPassDepthStencilAttachment& out,

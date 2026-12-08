@@ -103,7 +103,7 @@ void chunkedWrite(wgpu::StringView msg) {
     constexpr size_t kChunkSize = 4096;
     while (!sv.empty()) {
         std::string_view chunk = sv.substr(0, kChunkSize);
-        printf("%.*s", static_cast<int>(chunk.size()), chunk.data());
+        fwrite(chunk.data(), 1, chunk.size(), stderr);
         sv.remove_prefix(chunk.size());
     }
 }
@@ -205,7 +205,7 @@ GPUDevice::GPUDevice(Napi::Env env,
       label_(CopyLabel(desc.label)) {
     device_.SetLoggingCallback([](wgpu::LoggingType type, wgpu::StringView message) {
         std::string_view type_str = str(type);
-        printf("%.*s:\n", static_cast<int>(type_str.size()), type_str.data());
+        fprintf(stderr, "%.*s:\n", static_cast<int>(type_str.size()), type_str.data());
         chunkedWrite(message);
         printf("\n");
     });
@@ -255,7 +255,7 @@ void GPUDevice::handleUncapturedError(ErrorType type, wgpu::StringView message) 
 
     bool doDefault = dispatchEvent(env_, eventObj);
     if (doDefault) {
-        printf("%.*s:\n", static_cast<int>(type_str.size()), type_str.data());
+        fprintf(stderr, "%.*s:\n", static_cast<int>(type_str.size()), type_str.data());
         chunkedWrite(message);
         printf("\n");
     }

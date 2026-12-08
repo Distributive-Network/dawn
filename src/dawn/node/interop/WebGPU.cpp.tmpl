@@ -170,6 +170,13 @@ public:
 {{-  if IsInterface $}}
     std::unique_ptr<{{$.Name}}> impl;
 {{-  end}}
+{{-  range $a := $attributes}}
+{{-   if HasAnnotation $a "SameObject"}}
+    // The [SameObject] value of {{$a.Name}}, created when the object is bound. The reference also keeps
+    // a promise alive, whose finalizer would otherwise free the state the implementation still holds.
+    Napi::Reference<Napi::Value> sameObject{{Title $a.Name}};
+{{-   end}}
+{{-  end}}
 {{-  if and (IsInterface $) ($.Inherits) }}
     // This class inherits from another, require the class factory to
     // receive the base class so it can setup inheritance.
@@ -190,7 +197,10 @@ public:
         InstanceMethod("{{$m.Name}}", &W{{$.Name}}::{{$m.Name}}, static_cast<napi_property_attributes>(napi_default_jsproperty)),
 {{-  end}}
 {{-  range $a := $attributes}}
-{{-   if not (HasAnnotation $a "SameObject")}}
+{{-   if HasAnnotation $a "SameObject"}}
+        InstanceAccessor("{{$a.Name}}", &W{{$.Name}}::get{{Title $a.Name}}, nullptr,
+        static_cast<napi_property_attributes>(napi_enumerable | napi_configurable)),
+{{-   else}}
         InstanceAccessor("{{$a.Name}}", &W{{$.Name}}::get{{Title $a.Name}},
 {{-    if $a.Readonly}} nullptr,{{else}} &W{{$.Name}}::set{{Title $a.Name}},{{end -}}
         napi_default_jsproperty),
@@ -296,6 +306,11 @@ public:
 {{-  end}}
 
 {{-  range $a := $attributes}}
+{{-   if HasAnnotation $a "SameObject"}}
+    Napi::Value get{{Title $a.Name}}(const Napi::CallbackInfo& info) {
+      return sameObject{{Title $a.Name}}.Value();
+    }
+{{-   end}}
 {{-   if not (HasAnnotation $a "SameObject")}}
     Napi::Value get{{Title $a.Name}}(const Napi::CallbackInfo& info) {
       return ToJS(info.Env(), impl->get{{Title $a.Name}}(info.Env()));
@@ -439,15 +454,12 @@ Interface<{{$.Name}}> {{$.Name}}::Bind(Napi::Env env, std::unique_ptr<{{$.Name}}
   });
   auto* wrapper = Wrappers::W{{$.Name}}::Unwrap(object);
   wrapper->impl = std::move(impl);
-
-{{- /*Add the [SameObject] members as read-only property on the JS object.*/ -}}
 {{- range $a := AttributesOf $}}
 {{-   if HasAnnotation $a "SameObject"}}
-  object.DefineProperty(Napi::PropertyDescriptor::Value(
-    "{{$a.Name}}", ToJS(env, wrapper->impl->get{{Title $a.Name}}(env)), napi_default_jsproperty
-  ));
+  wrapper->sameObject{{Title $a.Name}} = Napi::Persistent(ToJS(env, wrapper->impl->get{{Title $a.Name}}(env)));
 {{-   end}}
 {{- end}}
+
 
   return Interface<{{$.Name}}>(object);
 }

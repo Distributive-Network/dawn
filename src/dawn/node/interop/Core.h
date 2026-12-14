@@ -275,9 +275,12 @@ class PromiseBase {
         : state_(new State{Napi::Promise::Deferred::New(env), info}) {
         state_->deferred.Promise().AddFinalizer(
             [](Napi::Env, State* state) {
+                // The deferred holds its promise until the promise settles, so a promise still
+                // pending here is being finalized because its env is going away, as when the
+                // process exits with GPU work outstanding. A callback that Dawn has not called yet
+                // may still hold this state, so it stays allocated.
                 if (state->state == PromiseState::Pending) {
-                    ::wgpu::utils::Fatal("Promise not resolved or rejected", state->info.file,
-                                         state->info.line, state->info.function);
+                    return;
                 }
                 delete state;
             },

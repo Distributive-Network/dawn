@@ -193,7 +193,8 @@ public:
         InstanceMethod("values", &W{{$.Name}}::values, static_cast<napi_property_attributes>(napi_default_jsproperty)),
         InstanceMethod("entries", &W{{$.Name}}::entries, static_cast<napi_property_attributes>(napi_default_jsproperty)),
         InstanceMethod("forEach", &W{{$.Name}}::forEach, static_cast<napi_property_attributes>(napi_default_jsproperty)),
-        InstanceAccessor("size", &W{{$.Name}}::getSize, nullptr, static_cast<napi_property_attributes>(napi_default_jsproperty)),
+        InstanceAccessor("size", &W{{$.Name}}::getSize, nullptr,
+        static_cast<napi_property_attributes>(napi_enumerable | napi_configurable)),
         InstanceMethod(Napi::Symbol::WellKnown(env, "iterator"), &W{{$.Name}}::iterator),
 {{-  end}}
 {{-  range $m := $methods}}

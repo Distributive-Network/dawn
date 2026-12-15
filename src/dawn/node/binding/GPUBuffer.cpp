@@ -64,8 +64,12 @@ interop::Promise<void> GPUBuffer::mapAsync(Napi::Env env,
         return {env, interop::kUnusedPromise};
     }
 
-    // Early rejection when there is already a mapping pending.
-    if (pending_map_) {
+    // A buffer already mapped, or with a mapping pending, rejects at once with a validation error,
+    // as the WebGPU specification's content timeline steps for mapAsync() have it.
+    if (pending_map_ || mapped_) {
+        device_.InjectError(wgpu::ErrorType::Validation,
+                            pending_map_ ? "mapAsync() on a buffer with a mapping pending"
+                                         : "mapAsync() on a buffer that is mapped");
         auto promise = interop::Promise<void>(env, PROMISE_INFO);
         promise.Reject(Errors::OperationError(env));
         return promise;

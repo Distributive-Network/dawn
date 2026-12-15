@@ -42,11 +42,11 @@ dictionary EventInit {
 
 [LegacyNoInterfaceObject] interface WorkerNavigator{};
 
-[LegacyNoInterfaceObject] interface EventListenerInterface {
-  undefined handleEvent(Event event);
-};
+// EventListener is a callback interface in the DOM: any function, or any object whose handleEvent
+// is looked up when the event is dispatched. EventTarget hands listeners to the JavaScript
+// EventTarget it wraps, which calls them that way.
 callback EventListenerCallback = undefined (Event event);
-typedef(EventListenerInterface or EventListenerCallback) EventListener;
+typedef object EventListener;
 typedef EventListenerCallback? EventHandler;
 
 [LegacyNoInterfaceObject] [ManualImplementation] interface EventTarget {

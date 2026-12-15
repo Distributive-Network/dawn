@@ -78,7 +78,12 @@ using Uint16Array = Napi::TypedArrayOf<uint16_t>;
 using Uint32Array = Napi::TypedArrayOf<uint32_t>;
 using Float32Array = Napi::TypedArrayOf<float>;
 using Float64Array = Napi::TypedArrayOf<double>;
-using DataView = Napi::TypedArray;
+// The last alternative of the ArrayBufferView union: a DataView, or any typed array the union does
+// not name (Uint8ClampedArray, Float16Array, BigInt64Array, BigUint64Array).
+struct AnyArrayBufferView {
+    Napi::Value value;
+};
+using DataView = AnyArrayBufferView;
 
 // Datatype used for undefined values.
 struct UndefinedType {};
@@ -367,6 +372,19 @@ class Converter<Napi::TypedArray> {
     static inline Napi::Value ToJS(Napi::Env, ArrayBuffer value) { return value; }
 };
 
+template <>
+class Converter<AnyArrayBufferView> {
+  public:
+    static inline Result FromJS(Napi::Env, Napi::Value value, AnyArrayBufferView& out) {
+        if (value.IsDataView() || value.IsTypedArray()) {
+            out.value = value;
+            return Success;
+        }
+        return Error("value is not a DataView or TypedArray");
+    }
+    static inline Napi::Value ToJS(Napi::Env, AnyArrayBufferView view) { return view.value; }
+};
+
 template <typename T>
 class Converter<Napi::TypedArrayOf<T>> {
   public:
@@ -645,7 +663,7 @@ class Converter<std::vector<T>> {
   public:
     static inline Result FromJS(Napi::Env env, Napi::Value value, std::vector<T>& out) {
         if (!value.IsArray()) {
-            return Error("value is not an array");
+            return FromIterable(env, value, out);
         }
         auto arr = value.As<Napi::Array>();
         std::vector<T> vec(arr.Length());
@@ -654,6 +672,42 @@ class Converter<std::vector<T>> {
             if (!res) {
                 return res.Append("for array element ", i);
             }
+        }
+        out = std::move(vec);
+        return Success;
+    }
+    // WebIDL sequence<T> from any object with a Symbol.iterator method, e.g. a Set.
+    static inline Result FromIterable(Napi::Env env, Napi::Value value, std::vector<T>& out) {
+        if (!value.IsObject()) {
+            return Error("value is not an array or iterable object");
+        }
+        Napi::Value method = value.As<Napi::Object>().Get(Napi::Symbol::WellKnown(env, "iterator"));
+        if (!method.IsFunction()) {
+            return Error("value is not an array or iterable object");
+        }
+        Napi::Value iterator = method.As<Napi::Function>().Call(value, {});
+        if (!iterator.IsObject()) {
+            return Error("Symbol.iterator did not return an object");
+        }
+        Napi::Value next = iterator.As<Napi::Object>().Get("next");
+        if (!next.IsFunction()) {
+            return Error("iterator has no next method");
+        }
+        std::vector<T> vec;
+        for (;;) {
+            Napi::Value step = next.As<Napi::Function>().Call(iterator, {});
+            if (!step.IsObject()) {
+                return Error("iterator result is not an object");
+            }
+            if (step.As<Napi::Object>().Get("done").ToBoolean().Value()) {
+                break;
+            }
+            T element{};
+            auto res = Converter<T>::FromJS(env, step.As<Napi::Object>().Get("value"), element);
+            if (!res) {
+                return res.Append("for sequence element ", vec.size());
+            }
+            vec.push_back(std::move(element));
         }
         out = std::move(vec);
         return Success;
@@ -667,6 +721,25 @@ class Converter<std::vector<T>> {
     }
 };
 
+// A nullable callback is an EventHandler attribute's type, which WebIDL marks
+// [LegacyTreatNonObjectAsNull]: assigning a value that is not a function sets the handler to null
+// instead of throwing.
+template <>
+class Converter<std::optional<Napi::Function>> {
+  public:
+    static inline Result FromJS(Napi::Env, Napi::Value value, std::optional<Napi::Function>& out) {
+        if (value.IsFunction()) {
+            out = value.As<Napi::Function>();
+        } else {
+            out.reset();
+        }
+        return Success;
+    }
+    static inline Napi::Value ToJS(Napi::Env env, std::optional<Napi::Function> value) {
+        return value.has_value() ? Napi::Value(value.value()) : env.Null();
+    }
+};
+
 template <typename K, typename V>
 class Converter<std::unordered_map<K, V>> {
   public:
@@ -675,7 +748,16 @@ class Converter<std::unordered_map<K, V>> {
             return Error("value is not an object");
         }
         auto obj = value.ToObject();
-        auto keys = obj.GetPropertyNames();
+        // A WebIDL record takes the object's own enumerable string keys, not inherited ones.
+        napi_value names;
+        napi_status status = napi_get_all_property_names(
+            env, obj, napi_key_own_only,
+            static_cast<napi_key_filter>(napi_key_enumerable | napi_key_skip_symbols),
+            napi_key_numbers_to_strings, &names);
+        if (status != napi_ok) {
+            return Error("could not get the object's keys");
+        }
+        auto keys = Napi::Array(env, names);
         std::unordered_map<K, V> map(keys.Length());
         for (uint32_t i = 0; i < static_cast<uint32_t>(keys.Length()); i++) {
             K key{};

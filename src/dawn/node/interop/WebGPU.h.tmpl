@@ -247,8 +247,8 @@ using {{$.Name}} = Napi::Function;
   virtual size_t getSize(Napi::Env) = 0;
   virtual Napi::Value iterator(const Napi::CallbackInfo& info) = 0;
 {{- /* TODO(crbug.com/dawn/1143):
-       entries, forEach, values
        read-write: add, clear, or delete
+       keys(), values(), entries() and forEach() are built on keys() in WebGPU.cpp.tmpl
 */}}
 {{- end }}
 

@@ -188,9 +188,13 @@ public:
         // WebIDL spec section 3 defines the property for %Symbol.toStringTag%
         InstanceValue(Napi::Symbol::WellKnown(env, "toStringTag"), Napi::String::New(env, "{{$.Name}}"), napi_configurable),
 {{   if $s := SetlikeOf $}}
-        InstanceMethod("has", &W{{$.Name}}::has),
-        InstanceMethod("keys", &W{{$.Name}}::keys),
-        InstanceAccessor("size", &W{{$.Name}}::getSize, nullptr),
+        InstanceMethod("has", &W{{$.Name}}::has, static_cast<napi_property_attributes>(napi_default_jsproperty)),
+        InstanceMethod("keys", &W{{$.Name}}::keys, static_cast<napi_property_attributes>(napi_default_jsproperty)),
+        InstanceMethod("values", &W{{$.Name}}::values, static_cast<napi_property_attributes>(napi_default_jsproperty)),
+        InstanceMethod("entries", &W{{$.Name}}::entries, static_cast<napi_property_attributes>(napi_default_jsproperty)),
+        InstanceMethod("forEach", &W{{$.Name}}::forEach, static_cast<napi_property_attributes>(napi_default_jsproperty)),
+        InstanceAccessor("size", &W{{$.Name}}::getSize, nullptr,
+        static_cast<napi_property_attributes>(napi_enumerable | napi_configurable)),
         InstanceMethod(Napi::Symbol::WellKnown(env, "iterator"), &W{{$.Name}}::iterator),
 {{-  end}}
 {{-  range $m := $methods}}
@@ -260,13 +264,61 @@ public:
       return {};
     }
     Napi::Value keys(const Napi::CallbackInfo& info) {
-      return ToJS(info.Env(), impl->keys(info.Env()));
+      return setIterator(info, "keys");
+    }
+    Napi::Value values(const Napi::CallbackInfo& info) {
+      return setIterator(info, "values");
+    }
+    Napi::Value entries(const Napi::CallbackInfo& info) {
+      return setIterator(info, "entries");
+    }
+    // WebIDL setlike forEach(): callback(value, key, setlike), called with thisArg, for each element
+    Napi::Value forEach(const Napi::CallbackInfo& info) {
+      Napi::Env env = info.Env();
+      if (info.Length() < 1 || !info[0].IsFunction()) {
+        Napi::TypeError::New(env, "{{$.Name}}.forEach: the callback is not a function").ThrowAsJavaScriptException();
+        return {};
+      }
+      Napi::Function callback = info[0].As<Napi::Function>();
+      Napi::Value thisArg = info.Length() > 1 ? info[1] : env.Undefined();
+      for (const auto& element : impl->keys(env)) {
+        Napi::Value value = ToJS(env, element);
+        callback.Call(thisArg, {value, value, info.This()});
+        if (env.IsExceptionPending()) {
+          return {};
+        }
+      }
+      return env.Undefined();
     }
     Napi::Value getSize(const Napi::CallbackInfo& info) {
       return ToJS(info.Env(), impl->getSize(info.Env()));
     }
     Napi::Value iterator(const Napi::CallbackInfo& info) {
       return impl->iterator(info);
+    }
+    // The iterator that method (keys, values or entries) of a JavaScript Set holding this setlike's
+    // elements returns
+    Napi::Value setIterator(const Napi::CallbackInfo& info, const char* method) {
+      Napi::Env env = info.Env();
+      Napi::Value setClass = env.Global().Get("Set");
+      if (env.IsExceptionPending() || !setClass.IsFunction()) {
+        if (!env.IsExceptionPending()) {
+          Napi::TypeError::New(env, "{{$.Name}}: Set is not a constructor").ThrowAsJavaScriptException();
+        }
+        return {};
+      }
+      Napi::Object set = setClass.As<Napi::Function>().New({ToJS(env, impl->keys(env))});
+      if (env.IsExceptionPending()) {
+        return {};
+      }
+      Napi::Value fn = set.Get(method);
+      if (env.IsExceptionPending() || !fn.IsFunction()) {
+        if (!env.IsExceptionPending()) {
+          Napi::TypeError::New(env, std::string("{{$.Name}}: Set.prototype.") + method + " is not a function").ThrowAsJavaScriptException();
+        }
+        return {};
+      }
+      return fn.As<Napi::Function>().Call(set, {});
     }
 {{-  end}}
 {{-  range $m := $methods}}
